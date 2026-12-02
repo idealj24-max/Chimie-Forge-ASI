@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Chimie-Forge ASI - Alchimie Matérielle & IA</title>
+    <!-- Tailwind CSS pour un design mobile-first ultra-propre -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        industrial: { 50: '#f4f4f5', 800: '#27272a', 900: '#18181b', 950: '#09090b' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { -webkit-tap-highlight-color: transparent; }
+    </style>
+</head>
+<body class="bg-industrial-950 text-industrial-50 min-h-screen flex flex-col font-sans">
+
+    <!-- En-tête -->
+    <header class="bg-industrial-900 border-b border-zinc-800 p-4 sticky top-0 z-50 flex justify-between items-center shadow-md">
+        <div class="flex items-center space-x-2">
+            <div class="w-3 h-3 bg-amber-500 rounded-full animate-pulse"></div>
+            <h1 class="font-bold text-base tracking-wider text-amber-400">CHIMIE-FORGE <span class="text-xs bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full border border-amber-500/30">ASI</span></h1>
+        </div>
+        <div class="flex items-center space-x-2">
+            <button onclick="switchTab('forge')" id="tabForgeBtn" class="text-xs px-3 py-1.5 rounded-lg bg-amber-500 text-industrial-950 font-bold transition">Forge</button>
+            <button onclick="switchTab('history')" id="tabHistoryBtn" class="text-xs px-3 py-1.5 rounded-lg bg-zinc-800 text-zinc-300 hover:text-white transition">Historique</button>
+            <button onclick="toggleSettings()" class="text-zinc-400 hover:text-white p-1.5 text-sm bg-zinc-800 rounded-lg border border-zinc-700">⚙️</button>
+        </div>
+    </header>
+
+    <!-- Modal Configuration Clé API -->
+    <div id="settingsModal" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+        <div class="bg-industrial-900 border border-zinc-700 rounded-2xl p-6 w-full max-w-sm space-y-4 shadow-2xl">
+            <h2 class="text-lg font-bold text-amber-400">Configuration Gemini API</h2>
+            <p class="text-xs text-zinc-400">Entre ta clé API personnelle pour activer <code class="text-amber-300">gemini-3.6-flash</code>.</p>
+            <input type="password" id="apiKeyInput" placeholder="AIzaSy..." class="w-full bg-industrial-950 border border-zinc-700 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-amber-500">
+            <div class="flex space-x-2">
+                <button onclick="saveApiKey()" class="flex-1 bg-amber-500 hover:bg-amber-600 text-industrial-950 font-bold py-2.5 rounded-xl text-sm transition">Sauvegarder</button>
+                <button onclick="toggleSettings()" class="px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-sm">Fermer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Corps Principal -->
+    <main class="flex-1 p-4 max-w-xl w-full mx-auto space-y-6 pb-20">
+        
+        <!-- ONGLET FORGE -->
+        <div id="forgeView" class="space-y-6">
+            <!-- Étape 1 : Capture des Ressources -->
+            <section class="bg-industrial-900 border border-zinc-800 rounded-2xl p-4 shadow-lg space-y-3">
+                <label class="block text-sm font-semibold text-zinc-300 flex items-center justify-between">
+                    <span>1. Scanner les matériaux disponibles</span>
+                    <span class="text-xs text-amber-400 font-normal">Caméra ou Photo</span>
+                </label>
+                
+                <div class="relative border-2 border-dashed border-zinc-700 hover:border-amber-500 rounded-xl p-6 text-center cursor-pointer transition bg-industrial-950/50" onclick="document.getElementById('fileInput').click()">
+                    <div id="previewContainer" class="hidden space-y-2">
+                        <img id="imagePreview" class="max-h-40 mx-auto rounded-lg object-contain border border-zinc-700">
+                        <p class="text-xs text-zinc-400">Clique pour changer l'image</p>
+                    </div>
+                    <div id="placeholderPrompt" class="space-y-2">
+                        <div class="text-3xl">🧪</div>
+                        <p class="text-sm text-zinc-300 font-medium">Prends en photo tes matières premières</p>
+                        <p class="text-xs text-zinc-500">Sable, métaux, résidus, plastiques, liquides...</p>
+                    </div>
+                </div>
+                <input type="file" id="fileInput" accept="image/*" capture="environment" class="hidden" onchange="handleImageSelect(event)">
+            </section>
+
+            <!-- Étape 2 : Cahier des Charges -->
+            <section class="bg-industrial-900 border border-zinc-800 rounded-2xl p-4 shadow-lg space-y-3">
+                <label class="block text-sm font-semibold text-zinc-300">
+                    2. Objectif de Fabrication / Besoins
+                </label>
+                <textarea id="userGoal" rows="3" placeholder="Ex: J'ai besoin d'un liant isolant thermique résistant à 150°C, ou d'une colle forte de fortune..." class="w-full bg-industrial-950 border border-zinc-700 rounded-xl p-3 text-sm text-white focus:outline-none focus:border-amber-500 placeholder-zinc-600 resize-none"></textarea>
+            </section>
+
+            <!-- Bouton d'action -->
+            <button onclick="generateSynthesis()" id="submitBtn" class="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-industrial-950 font-bold py-4 rounded-2xl shadow-lg transition flex items-center justify-center space-x-2 text-base">
+                <span>Générer la Formule & Protocole ASI</span>
+                <span>⚡</span>
+            </button>
+
+            <!-- Indicateur de chargement -->
+            <div id="loadingIndicator" class="hidden text-center py-8 space-y-3">
+                <div class="inline-block w-8 h-8 border-4 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
+                <p class="text-xs text-zinc-400 animate-pulse">Analyse moléculaire et formulation par gemini-3.6-flash...</p>
+            </div>
+
+            <!-- Étape 3 : Résultats / Recette -->
+            <section id="resultSection" class="hidden bg-industrial-900 border border-zinc-800 rounded-2xl p-5 shadow-xl space-y-4">
+                <div class="flex items-center justify-between border-b border-zinc-800 pb-3">
+                    <h3 class="font-bold text-amber-400 text-base">Rapport de Synthèse & Formule</h3>
+                    <div class="flex items-center space-x-2">
+                        <span class="text-xs bg-emerald-500/20 text-emerald-400 px-2 py-1 rounded-lg border border-emerald-500/30">Sauvegardé</span>
+                        <button onclick="exportCurrentPdf()" class="text-xs bg-amber-500 hover:bg-amber-400 text-industrial-950 font-bold px-3 py-1 rounded-lg transition flex items-center space-x-1">
+                            <span>📄 Exporter PDF</span>
+                        </button>
+                    </div>
+                </div>
+                <div id="resultContent" class="text-sm text-zinc-300 space-y-4 leading-relaxed overflow-x-auto">
+                    <!-- Injection dynamique des résultats -->
+                </div>
+            </section>
+        </div>
+
+        <!-- ONGLET HISTORIQUE -->
+        <div id="historyView" class="hidden space-y-4">
+            <div class="flex justify-between items-center border-b border-zinc-800 pb-2">
+                <h2 class="font-bold text-amber-400 text-base">Recettes & Protocoles Enregistrés</h2>
+                <button onclick="clearHistory()" class="text-xs text-rose-400 hover:text-rose-300 bg-rose-500/10 border border-rose-500/20 px-2.5 py-1 rounded-lg">Effacer tout</button>
+            </div>
+            <div id="historyList" class="space-y-3">
+                <!-- Injection dynamique de l'historique -->
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Script Logique, Stockage Local & Export PDF -->
+    <script>
+        let base64Image = null;
+        let lastRawReportText = "";
+        let lastReportTitle = "";
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedKey = localStorage.getItem('gemini_api_key');
+            if (savedKey) {
+                document.getElementById('apiKeyInput').value = savedKey;
+            } else {
+                toggleSettings();
+            }
+            renderHistory();
+        });
+
+        function switchTab(tab) {
+            const forgeView = document.getElementById('forgeView');
+            const historyView = document.getElementById('historyView');
+            const tabForgeBtn = document.getElementById('tabForgeBtn');
+            const tabHistoryBtn = document.getElementById('tabHistoryBtn');
+
+            if (tab === 'forge') {
+                forgeView.classList.remove('hidden');
+                historyView.classList.add('hidden');
+                tabForgeBtn.className = "text-xs px-3 py-1.5 rounded-lg bg-amber-500 text-industrial-950 font-bold transition";
+                tabHistoryBtn.className = "text-xs px-3 py-1.5 rounded-lg bg-zinc-800 text-zinc-300 hover:text-white transition";
+            } else {
+                forgeView.classList.add('hidden');
+                historyView.classList.remove('hidden');
+                tabHistoryBtn.className = "text-xs px-3 py-1.5 rounded-lg bg-amber-500 text-industrial-950 font-bold transition";
+                tabForgeBtn.className = "text-xs px-3 py-1.5 rounded-lg bg-zinc-800 text-zinc-300 hover:text-white transition";
+                renderHistory();
+            }
+        }
+
+        function toggleSettings() {
+            document.getElementById('settingsModal').classList.toggle('hidden');
+        }
+
+        function saveApiKey() {
+            const key = document.getElementById('apiKeyInput').value.trim();
+            if (key) {
+                localStorage.setItem('gemini_api_key', key);
+                toggleSettings();
+            } else {
+                alert('Veuillez entrer une clé API valide.');
+            }
+        }
+
+        function handleImageSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                base64Image = e.target.result.split(',')[1];
+                document.getElementById('imagePreview').src = e.target.result;
+                document.getElementById('imagePreview').classList.remove('hidden');
+                document.getElementById('previewContainer').classList.remove('hidden');
+                document.getElementById('placeholderPrompt').classList.add('hidden');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function generateSynthesis() {
+            const apiKey = localStorage.getItem('gemini_api_key');
+            if (!apiKey) {
+                alert('Veuillez configurer votre clé API Gemini dans les paramètres.');
+                toggleSettings();
+                return;
+            }
+
+            const goal = document.getElementById('userGoal').value.trim();
+            if (!goal && !base64Image) {
+                alert('Veuillez fournir au moins une photo de vos ressources ou un objectif écrit.');
+                return;
+            }
+
+            const submitBtn = document.getElementById('submitBtn');
+            const loading = document.getElementById('loadingIndicator');
+            const resultSection = document.getElementById('resultSection');
+            const resultContent = document.getElementById('resultContent');
+
+            submitBtn.classList.add('hidden');
+            loading.classList.remove('hidden');
+            resultSection.classList.add('hidden');
+
+            const promptText = `Tu es Chimie-Forge ASI, un ingénieur chimiste et expert en science des matériaux de niveau mondial. 
+L'utilisateur te présente des ressources brutes locales et exprime le besoin suivant : "${goal || 'Trouver la meilleure valorisation ou fabrication utile à partir de ces ressources'}".
+
+Génère un rapport technique structuré en français comprenant :
+1. **Analyse des Matériaux Présents** : Ce que tu identifies sur l'image ou dans la description.
+2. **Formule & Proportions Exactes** : Les quantités au gramme ou pourcentage près pour atteindre l'objectif.
+3. **Protocole de Synthèse & Schéma de Fabrication (Pas-à-Pas)** : Les étapes précises de mélange, chauffe, fusion ou réaction, présentées sous forme de schéma textuel ou d'étapes chronologiques numérotées.
+4. **⚠️ Consignes de Sécurité & Ventilation** : Les risques chimiques, EPI indispensables et mesures de sécurité.
+
+Sois précis, pragmatique, et oriente le tout pour un technicien ou artisan sur le terrain.`;
+
+            const contents = [];
+            const parts = [{ text: promptText }];
+
+            if (base64Image) {
+                parts.push({
+                    inlineData: {
+                        mimeType: "image/jpeg",
+                        data: base64Image
+                    }
+                });
+            }
+
+            contents.push({ parts: parts });
+
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ contents: contents })
+                });
+
+                if (!response.ok) {
+                    const errData = await response.json();
+                    throw new Error(errData.error?.message || 'Erreur lors de l’appel à l’API Gemini.');
+                }
+
+                const data = await response.json();
+                const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "Aucune réponse générée.";
+
+                lastRawReportText = rawText;
+                lastReportTitle = goal || "Synthèse visuelle sans description";
+
+                // Formatage & Affichage
+                const formattedHtml = formatMarkdown(rawText);
+                resultContent.innerHTML = formattedHtml;
+                resultSection.classList.remove('hidden');
+
+                // Enregistrement automatique dans le localStorage
+                saveToHistory(lastReportTitle, rawText);
+
+            } catch (error) {
+                alert('Erreur : ' + error.message);
+            } finally {
+                loading.classList.add('hidden');
+                submitBtn.classList.remove('hidden');
+            }
+        }
+
+        function exportCurrentPdf() {
+            if (!lastRawReportText) {
+                alert("Aucun rapport à exporter.");
+                return;
+            }
+            generatePdfDocument(lastReportTitle, lastRawReportText);
+        }
+
+        function exportHistoryPdf(id) {
+            const history = JSON.parse(localStorage.getItem('chimie_forge_history') || '[]');
+            const item = history.find(h => h.id === id);
+            if (item) {
+                generatePdfDocument(item.title, item.content);
+            }
+        }
+
+        function generatePdfDocument(title, contentText) {
+            // Création d'une fenêtre d'impression formatée pour générer un PDF propre
+            const printWindow = window.open('', '_blank');
+            const htmlContent = `
+                <!DOCTYPE html>
+                <html lang="fr">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>Rapport - Chimie-Forge ASI</title>
+                    <style>
+                        body { font-family: Arial, sans-serif; padding: 20px; color: #18181b; line-height: 1.6; }
+                        h1 { color: #d97706; border-bottom: 2px solid #d97706; padding-bottom: 5px; font-size: 20px; }
+                        h2, h3, h4 { color: #b45309; margin-top: 15px; font-size: 14px; }
+                        .meta { font-size: 11px; color: #71717a; margin-bottom: 20px; }
+                        .content { font-size: 12px; white-space: pre-wrap; background: #f4f4f5; padding: 15px; border-radius: 8px; border: 1px solid #e4e4e7; }
+                        .footer { margin-top: 30px; font-size: 10px; text-align: center; color: #a1a1aa; border-top: 1px solid #e4e4e7; pt: 10px; }
+                    </style>
+                </head>
+                <body>
+                    <h1>CHIMIE-FORGE ASI - RAPPORT TECHNIQUE DE SYNTHÈSE</h1>
+                    <div class="meta">
+                        <strong>Objectif :</strong> ${title}<br>
+                        <strong>Date :</strong> ${new Date().toLocaleString('fr-FR')} | <strong>Modèle :</strong> gemini-3.6-flash
+                    </div>
+                    <div class="content">${contentText}</div>
+                    <div class="footer">Généré par Chimie-Forge ASI • Application PWA Autonome</div>
+                    <script>
+                        window.onload = function() { window.print(); }
+                    <\/script>
+                </body>
+                </html>
+            `;
+            printWindow.document.write(htmlContent);
+            printWindow.document.close();
+        }
+
+        function saveToHistory(title, content) {
+            const history = JSON.parse(localStorage.getItem('chimie_forge_history') || '[]');
+            const newItem = {
+                id: Date.now(),
+                date: new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
+                title: title.length > 40 ? title.substring(0, 40) + '...' : title,
+                content: content
+            };
+            history.unshift(newItem);
+            localStorage.setItem('chimie_forge_history', JSON.stringify(history));
+        }
+
+        function renderHistory() {
+            const historyList = document.getElementById('historyList');
+            const history = JSON.parse(localStorage.getItem('chimie_forge_history') || '[]');
+
+            if (history.length === 0) {
+                historyList.innerHTML = `<p class="text-xs text-zinc-500 text-center py-8">Aucune recette enregistrée pour le moment.</p>`;
+                return;
+            }
+
+            historyList.innerHTML = history.map(item => `
+                <div class="bg-industrial-900 border border-zinc-800 rounded-xl p-4 space-y-2">
+                    <div class="flex justify-between items-center text-xs text-zinc-400 border-b border-zinc-800 pb-1.5">
+                        <span class="font-bold text-amber-400">${item.title}</span>
+                        <span>${item.date}</span>
+                    </div>
+                    <div class="text-xs text-zinc-300 leading-relaxed max-h-32 overflow-y-auto space-y-2">
+                        ${formatMarkdown(item.content)}
+                    </div>
+                    <div class="flex justify-between items-center pt-2 border-t border-zinc-800/50">
+                        <button onclick="exportHistoryPdf(${item.id})" class="text-[11px] text-amber-400 hover:text-amber-300 font-bold flex items-center space-x-1">
+                            <span>📄 Télécharger PDF</span>
+                        </button>
+                        <button onclick="deleteHistoryItem(${item.id})" class="text-[10px] text-zinc-500 hover:text-rose-400">Supprimer</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function deleteHistoryItem(id) {
+            let history = JSON.parse(localStorage.getItem('chimie_forge_history') || '[]');
+            history = history.filter(item => item.id !== id);
+            localStorage.setItem('chimie_forge_history', JSON.stringify(history));
+            renderHistory();
+        }
+
+        function clearHistory() {
+            if (confirm("Voulez-vous vraiment effacer tout l'historique ?")) {
+                localStorage.removeItem('chimie_forge_history');
+                renderHistory();
+            }
+        }
+
+        function formatMarkdown(text) {
+            return text
+                .replace(/### (.*?)\n/g, '<h4 class="font-bold text-amber-300 mt-3 mb-1 text-xs">$1</h4>')
+                .replace(/## (.*?)\n/g, '<h3 class="font-bold text-amber-400 mt-4 mb-2 text-sm border-b border-zinc-800 pb-1">$1</h3>')
+                .replace(/\*\*(.*?)\*\*/g, '<strong class="text-white font-semibold">$1</strong>')
+                .replace(/\n/g, '<br>');
+        }
+    </script>
+</body>
+</html>
